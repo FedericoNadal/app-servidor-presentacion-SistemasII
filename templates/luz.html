@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>panel · esp8266</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+
+<body>
+
+<header>
+  <h1>ESP8266 · PANEL</h1>
+  <p>UTN INSPT · Sistemas Informáticos 2</p>
+</header>
+
+<div class="card">
+  <div class="card-title">estado actual</div>
+  <div class="row">
+    <span class="lbl">luz</span>
+    <span id="estado-luz">—</span>
+  </div>
+  <div class="bar-wrap"><div id="ldr-bar"></div></div>
+  <div class="row">
+    <span class="lbl">ldr</span>
+    <span><span id="val-ldr">—</span> / 1023</span>
+  </div>
+  <div class="row">
+    <span class="lbl">buzzer</span>
+    <span id="val-buzzer">—</span>
+  </div>
+  <div class="row">
+    <span class="lbl">frecuencia</span>
+    <span><span id="val-freq">—</span> Hz</span>
+  </div>
+  <div class="row">
+    <span class="lbl">umbral activo</span>
+    <span id="val-umbral">—</span>
+  </div>
+  <div class="row">
+    <span class="lbl">delay activo</span>
+    <span><span id="val-delay">—</span> ms</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">control remoto</div>
+
+  <div class="sl-row">
+    <div class="sl-head">
+      <span class="sl-name">umbral</span>
+      <span class="sl-val" id="lbl-umbral">800</span>
+    </div>
+    <input type="range" id="sl-umbral" min="0" max="1023" step="1" value="800">
+  </div>
+
+  <div class="sl-row">
+    <div class="sl-head">
+      <span class="sl-name">delay — tempo</span>
+      <span class="sl-val" id="lbl-delay">3000 ms</span>
+    </div>
+    <input type="range" id="sl-delay" min="100" max="5000" step="100" value="3000">
+  </div>
+
+  <div class="sl-row">
+    <div class="sl-head">
+      <span class="sl-name">freq mín</span>
+      <span class="sl-val" id="lbl-fmin">200 Hz</span>
+    </div>
+    <input type="range" id="sl-fmin" min="50" max="2000" step="10" value="200">
+  </div>
+
+  <div class="sl-row">
+    <div class="sl-head">
+      <span class="sl-name">freq máx</span>
+      <span class="sl-val" id="lbl-fmax">2000 Hz</span>
+    </div>
+    <input type="range" id="sl-fmax" min="100" max="5000" step="10" value="2000">
+  </div>
+
+  <button class="btn" id="btn-aplicar" onclick="aplicar()">aplicar →</button>
+  <div id="feedback"></div>
+</div>
+
+<div id="footer">
+  <span>actualización cada 2s</span>
+  <span id="ping-val">—</span>
+</div>
+  <div>
+    <a href="/cloud">→ Analisis Tecnico</a>
+  </div>
+  
+  <div>
+    <a href="/feudo">→ Analisis Geopolitico</a>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+ 
+function bindSlider(slId, lblId, suffix) {
+  const sl = $(slId), lbl = $(lblId);
+  lbl.textContent = sl.value + suffix;
+  sl.addEventListener('input', () => { lbl.textContent = sl.value + suffix; });
+}
+bindSlider('sl-umbral', 'lbl-umbral', '');
+bindSlider('sl-delay',  'lbl-delay',  ' ms');
+bindSlider('sl-fmin',   'lbl-fmin',   ' Hz');
+bindSlider('sl-fmax',   'lbl-fmax',   ' Hz');
+ 
+async function poll() {
+  const t0 = Date.now();
+  try {
+    const d = await fetch('/estado').then(r => r.json());
+    const ms = Date.now() - t0;
+ 
+    $('val-ldr').textContent    = d.ldr;
+    $('val-buzzer').textContent = d.buzzer;
+    $('val-freq').textContent   = d.freq;
+    $('val-umbral').textContent = d.umbral;
+    $('val-delay').textContent  = d.delay_ms;
+    $('ping-val').textContent   = 'ping ' + ms + ' ms';
+ 
+    $('ldr-bar').style.width      = ((d.ldr / 1023) * 100).toFixed(1) + '%';
+    $('ldr-bar').style.background = d.ldr < d.umbral ? '#e05252' : '#e0a832';
+ 
+    const el = $('estado-luz');
+    el.textContent = d.ldr < d.umbral ? 'OSCURO' : 'HAY LUZ';
+    el.className   = d.ldr < d.umbral ? 'luz-off' : 'luz-on';
+ 
+    // mostrar config activa en servidor (solo lectura — no toca los sliders)
+    $('cfg-umbral').textContent = d.umbral;
+    $('cfg-delay').textContent  = d.delay_ms + ' ms';
+    if (d.freq_min !== undefined) $('cfg-fmin').textContent = d.freq_min + ' Hz';
+    if (d.freq_max !== undefined) $('cfg-fmax').textContent = d.freq_max + ' Hz';
+  } catch(e) {
+    $('ping-val').textContent = 'sin respuesta';
+  }
+}
+ 
+async function aplicar() {
+  const btn = $('btn-aplicar'), fb = $('feedback');
+  btn.disabled = true; fb.textContent = '';
+  try {
+    const r = await fetch('/config', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        umbral:   parseInt($('sl-umbral').value),
+        delay_ms: parseInt($('sl-delay').value),
+        freq_min: parseInt($('sl-fmin').value),
+        freq_max: parseInt($('sl-fmax').value),
+      })
+    });
+    const d = await r.json();
+    if (r.ok) { fb.textContent = '✓ aplicado'; fb.className = 'fb-ok'; }
+    else       { fb.textContent = '✗ ' + (d.errores || d.error); fb.className = 'fb-err'; }
+  } catch(e) {
+    fb.textContent = '✗ no se pudo conectar'; fb.className = 'fb-err';
+  }
+  btn.disabled = false;
+  setTimeout(() => { fb.textContent = ''; }, 3000);
+}
+ 
+poll();
+setInterval(poll, 2000);
+</script>
+
+</body>
+</html>
+
+

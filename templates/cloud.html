@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud Infrastructure Report</title>
+
+  <link rel="stylesheet" href="/static/cloud.css">
+  <style>
+    /* ── Control gradient (section 03) ── */
+    .control-gradient {
+      margin-top: 2rem;
+      border: 1px solid var(--border, #333);
+      padding: 1.5rem;
+    }
+    .cg-label {
+      font-size: .7rem;
+      letter-spacing: .12em;
+      opacity: .5;
+      margin-bottom: .5rem;
+    }
+    .cg-bar {
+      height: 6px;
+      background: var(--border, #333);
+      position: relative;
+      margin-bottom: .5rem;
+    }
+    .cg-fill {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 100%;
+      background: linear-gradient(to right, #333, currentColor);
+      opacity: .6;
+    }
+    .cg-ends {
+      display: flex;
+      justify-content: space-between;
+      font-size: .7rem;
+      letter-spacing: .08em;
+      opacity: .6;
+      margin-bottom: 1rem;
+    }
+    .cg-note {
+      font-size: .82rem;
+      opacity: .75;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    /* ── Compare table (section 04b) — row-based ── */
+    .compare-table {
+      border: 1px solid var(--border, #333);
+      margin-top: 1.5rem;
+    }
+    .compare-row {
+      display: grid;
+      grid-template-columns: 160px 1fr 1fr;
+      border-bottom: 1px solid var(--border, #333);
+    }
+    .compare-row:last-child { border-bottom: none; }
+    .compare-row--head {
+      opacity: .5;
+      font-size: .7rem;
+      letter-spacing: .1em;
+    }
+    .compare-cell {
+      padding: .75rem 1rem;
+      font-size: .8rem;
+      line-height: 1.5;
+      border-right: 1px solid var(--border, #333);
+    }
+    .compare-cell:last-child { border-right: none; }
+    .compare-cell--label {
+      font-size: .7rem;
+      letter-spacing: .1em;
+      opacity: .55;
+      display: flex;
+      align-items: center;
+    }
+    .compare-cell--vm   { opacity: .7; }
+    .compare-cell--docker { opacity: 1; }
+    .compare-cell--yes  { font-weight: 600; opacity: 1; }
+
+    @media (max-width: 600px) {
+      .compare-row {
+        grid-template-columns: 1fr;
+      }
+      .compare-row--head { display: none; }
+      .compare-cell {
+        border-right: none;
+        border-bottom: 1px solid var(--border, #222);
+        padding: .5rem 1rem;
+      }
+      .compare-cell:last-child { border-bottom: none; }
+      .compare-cell--label {
+        background: #161616;
+        color: var(--accent, #7db4ff);
+        font-size: .68rem;
+        letter-spacing: .14em;
+        padding: .7rem 1rem .3rem;
+        border-bottom: none;
+        opacity: 1;
+      }
+      .compare-cell[data-col]::before {
+        content: attr(data-col);
+        display: block;
+        font-size: .62rem;
+        letter-spacing: .12em;
+        opacity: .45;
+        margin-bottom: .25rem;
+      }
+      .compare-cell--vm[data-col]::before   { color: var(--text, #d7dde5); }
+      .compare-cell--docker[data-col]::before { color: var(--accent, #7db4ff); }
+      .compare-row { border-bottom: 2px solid var(--border, #333); }
+    }
+    .block-note {
+      font-size: .82rem;
+      opacity: .65;
+      line-height: 1.7;
+      margin-top: 1.5rem;
+      padding-left: 1rem;
+      border-left: 2px solid var(--border, #444);
+    }
+
+    /* ── Capacity diagram (section 04c) ── */
+    .capacity-diagram {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      border: 1px solid var(--border, #333);
+      margin-bottom: 2rem;
+    }
+    .cap-row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      border-bottom: 1px solid var(--border, #333);
+    }
+    .cap-row:last-child { border-bottom: none; }
+    .cap-label {
+      padding: .9rem 1rem;
+      font-size: .7rem;
+      letter-spacing: .12em;
+      opacity: .6;
+      border-right: 1px solid var(--border, #333);
+      display: flex;
+      align-items: center;
+    }
+    .cap-desc {
+      padding: .9rem 1rem;
+      font-size: .82rem;
+      line-height: 1.6;
+    }
+    .cap-row--critical .cap-label { opacity: 1; }
+    .cap-row--critical .cap-desc { font-weight: 500; }
+
+    .subsection-title {
+      font-size: .75rem;
+      letter-spacing: .14em;
+      opacity: .5;
+      margin: 2rem 0 1rem;
+    }
+
+    .arch-evolution {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      border: 1px solid var(--border, #333);
+    }
+    .arch-step {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      border-bottom: 1px solid var(--border, #333);
+    }
+    .arch-step:last-child { border-bottom: none; }
+    .arch-step-num {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      opacity: .25;
+      border-right: 1px solid var(--border, #333);
+    }
+    .arch-step-body {
+      padding: 1rem 1.2rem;
+    }
+    .arch-step-body h4 {
+      font-size: .78rem;
+      letter-spacing: .1em;
+      margin: 0 0 .4rem;
+      opacity: .9;
+    }
+    .arch-step-body p {
+      font-size: .82rem;
+      line-height: 1.6;
+      opacity: .7;
+      margin: 0;
+    }
+
+    /* ── Scaling grid (section 04d) ── */
+    .scaling-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border, #333);
+      border: 1px solid var(--border, #333);
+      margin-bottom: 1.5rem;
+    }
+    .scaling-card {
+      padding: 1.5rem;
+      background: var(--bg, #0a0a0a);
+    }
+    .scaling-icon {
+      font-size: 1.8rem;
+      margin-bottom: .5rem;
+      opacity: .4;
+    }
+    .scaling-card h3 {
+      font-size: .8rem;
+      letter-spacing: .12em;
+      margin: 0 0 .6rem;
+    }
+    .scaling-card p {
+      font-size: .82rem;
+      line-height: 1.6;
+      opacity: .7;
+      margin: 0;
+    }
+
+    .capex-opex {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 1rem;
+      align-items: center;
+      border: 1px solid var(--border, #333);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .capex-title {
+      font-size: .7rem;
+      letter-spacing: .1em;
+      opacity: .5;
+      margin-bottom: .5rem;
+    }
+    .capex-item p {
+      font-size: .82rem;
+      line-height: 1.6;
+      opacity: .7;
+      margin: 0;
+    }
+    .capex-item--opex .capex-title { opacity: .9; }
+    .capex-arrow {
+      font-size: 1.5rem;
+      opacity: .3;
+      text-align: center;
+    }
+
+    @media (max-width: 700px) {
+      .scaling-grid { grid-template-columns: 1fr; }
+      .capex-opex { grid-template-columns: 1fr; }
+      .capex-arrow { transform: rotate(90deg); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="noise"></div>
+
+<header class="hero">
+
+  <div class="meta">
+    <div>REGION: SOUTH AFRICA NORTH</div>
+    <div>VM: Standard B2ats v2</div>
+    <div>OS: Ubuntu Server 24.04 LTS</div>
+    <div>STACK: Docker + Flask</div>
+  </div>
+
+  <h1>
+    CLOUD<br>
+    INFRASTRUCTURE<br>
+    REPORT
+  </h1>
+
+  <p class="lead">
+    Despliegue de infraestructura IaaS para servidor Flask
+    orientado a comunicación remota con ESP8266.
+  </p>
+
+</header>
+
+<main>
+
+  <section class="block">
+    <div class="block-id">[01]</div>
+    <h2>BREVE HISTORIZACIÓN</h2>
+
+    <div class="timeline">
+
+      <div class="timeline-item">
+        <div class="year">1960s</div>
+        <div class="content">
+          <h3>Mainframes</h3>
+          <p>
+            Empresas como IBM concentraban la capacidad computacional en grandes
+            sistemas centrales. El acceso se realizaba mediante terminales "tontas"
+            conectadas remotamente — el cómputo vivía en un solo lugar.
+          </p>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="year">1980s–2000s</div>
+        <div class="content">
+          <h3>Democratización del cómputo</h3>
+          <p>
+            La computadora personal descentralizó parcialmente la infraestructura,
+            trasladando capacidad de procesamiento al usuario final.
+          </p>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="year">2006 →</div>
+        <div class="content">
+          <h3>Cloud Computing</h3>
+          <p>
+            Con el lanzamiento de Amazon EC2 (2006), el modelo de infraestructura
+            remota reaparece bajo nuevas formas: elasticidad, virtualización
+            y pago por demanda. El cómputo vuelve a centralizarse — pero ahora
+            como servicio alquilado.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-id">[02]</div>
+    <h2>PRINCIPALES PROVEEDORES</h2>
+
+    <div class="providers">
+
+      <div class="provider">
+        <h3>Amazon Web Services</h3>
+        <p>EC2 · S3 · Lambda · RDS</p>
+      </div>
+
+      <div class="provider">
+        <h3>Microsoft Azure</h3>
+        <p>Virtual Machines · App Services · Blob Storage</p>
+      </div>
+
+      <div class="provider">
+        <h3>Google Cloud</h3>
+        <p>Compute Engine · Cloud Run · Kubernetes Engine</p>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-id">[03]</div>
+    <h2>MODELOS DE SERVICIO</h2>
+
+    <div class="service-grid">
+
+      <div class="service-card">
+        <h3>IaaS</h3>
+        <p>
+          Infraestructura virtualizada accesible bajo demanda.
+          El usuario administra sistema operativo y aplicaciones.
+          Control total: elegís el SO, instalás runtime, configurás
+          puertos y firewall, desplegás con SSH.
+        </p>
+        <div class="tag">Este proyecto utiliza IaaS</div>
+      </div>
+
+      <div class="service-card">
+        <h3>PaaS</h3>
+        <p>
+          Plataforma administrada para desplegar aplicaciones
+          sin gestionar directamente la infraestructura.
+          El proveedor maneja SO, red y escalado.
+          Vos solo subís el código. Ej: Heroku, Render.
+        </p>
+      </div>
+
+      <div class="service-card">
+        <h3>SaaS</h3>
+        <p>
+          Software completo consumido remotamente mediante navegador
+          o cliente ligero. Abstracción total —
+          el usuario no gestiona nada de la infraestructura.
+          Ej: Gmail, Microsoft 365.
+        </p>
+      </div>
+
+    </div>
+
+    <div class="control-gradient">
+      <div class="cg-label">Control del usuario</div>
+      <div class="cg-bar">
+        <div class="cg-fill"></div>
+      </div>
+      <div class="cg-ends">
+        <span>SaaS — mínimo</span>
+        <span>IaaS — máximo</span>
+      </div>
+      <p class="cg-note">
+        IaaS implica mayor responsabilidad operativa, pero también
+        mayor libertad: elegís SO, runtime, arquitectura de red y
+        política de seguridad. La VM de este proyecto corre Ubuntu
+        24.04 con Docker instalado manualmente vía SSH.
+      </p>
+    </div>
+
+  </section>
+
+  <section class="block">
+    <div class="block-id">[04]</div>
+    <h2>TECNOLOGÍAS FUNDAMENTALES</h2>
+
+    <div class="tech-grid">
+
+      <div class="tech">
+        <h3>Virtualización</h3>
+        <p>
+          Múltiples máquinas virtuales comparten hardware físico
+          mediante hipervisores. Cada VM incluye su propio
+          sistema operativo completo (Guest OS).
+        </p>
+      </div>
+
+<div class="tech">
+        <h3>Autoscaling</h3>
+        <p>
+          Capacidad de aumentar o reducir recursos
+          automáticamente según demanda real,
+          eliminando la necesidad de sobreprovisionar
+          hardware de forma permanente.
+        </p>
+      </div>
+ <div class="tech">
+        <h3>Balanceo de Carga</h3>
+        <p>
+          Distribuye el tráfico entrante entre múltiples servidores.
+          Monitorea disponibilidad mediante heartbeats y elimina
+          el punto único de falla (SPOF) de la arquitectura.
+        </p>
+      </div>
+
+      <div class="tech">
+        <h3>Contenedores</h3>
+        <p>
+          Docker encapsula aplicaciones y dependencias
+          en entornos portables y reproducibles.
+          Comparten el kernel del SO anfitrión —
+          sin Guest OS redundante.
+        </p>
+      </div>
+    
+
+      <div class="tech">
+        <h3>Orquestación</h3>
+        <p>
+          Sistemas como Kubernetes coordinan contenedores
+          distribuidos a gran escala: despliegue,
+          balanceo, recuperación automática ante fallos.
+        </p>
+      </div>
+     
+      <div class="tech">
+        <h3>Geopolítica Global</h3>
+        <p>
+          Toda infraestructura existe en un territorio,
+          bajo una jurisdicción y dentro de relaciones de poder.
+          El cloud no es neutro.
+        </p>
+        <a href="/feudo" class="tag" style="text-decoration:none; display:inline-block; margin-top:.5rem;">→ análisis geopolítico</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-id">[04b]</div>
+    <h2>VIRTUALIZACIÓN VS. CONTAINERIZACIÓN</h2>
+
+    <div class="compare-table">
+
+      <div class="compare-row compare-row--head">
+        <div class="compare-cell compare-cell--label"></div>
+        <div class="compare-cell compare-cell--vm">Máquina Virtual (VM)</div>
+        <div class="compare-cell compare-cell--docker">Contenedor (Docker)</div>
+      </div>
+
+      <div class="compare-row">
+        <div class="compare-cell compare-cell--label">Hipervisor</div>
+        <div class="compare-cell compare-cell--vm" data-col="VM">Requerido (ej: Hyper-V, KVM)</div>
+        <div class="compare-cell compare-cell--docker" data-col="Docker">No requerido</div>
+      </div>
+
+      <div class="compare-row">
+        <div class="compare-cell compare-cell--label">Guest OS</div>
+        <div class="compare-cell compare-cell--vm" data-col="VM">Sí — SO completo por VM</div>
+        <div class="compare-cell compare-cell--docker" data-col="Docker">No — comparte kernel del host</div>
+      </div>
+
+      <div class="compare-row">
+        <div class="compare-cell compare-cell--label">Arranque</div>
+        <div class="compare-cell compare-cell--vm" data-col="VM">Minutos</div>
+        <div class="compare-cell compare-cell--docker" data-col="Docker">Milisegundos</div>
+      </div>
+
+      <div class="compare-row">
+        <div class="compare-cell compare-cell--label">Peso típico</div>
+        <div class="compare-cell compare-cell--vm" data-col="VM">Gigabytes</div>
+        <div class="compare-cell compare-cell--docker" data-col="Docker">Megabytes</div>
+      </div>
+
+      <div class="compare-row">
+        <div class="compare-cell compare-cell--label">Aislamiento</div>
+        <div class="compare-cell compare-cell--vm" data-col="VM">Fuerte — hardware virtualizado</div>
+        <div class="compare-cell compare-cell--docker" data-col="Docker">Proceso aislado a nivel SO</div>
+      </div>
+
+      <div class="compare-row">
+        <div class="compare-cell compare-cell--label">Densidad por host</div>
+        <div class="compare-cell compare-cell--vm" data-col="VM">Baja (10s por servidor)</div>
+        <div class="compare-cell compare-cell--docker" data-col="Docker">Alta (100s por servidor)</div>
+      </div>
+
+      <div class="compare-row">
+        <div class="compare-cell compare-cell--label">Este proyecto</div>
+        <div class="compare-cell compare-cell--vm compare-cell--yes" data-col="VM">Azure provee la VM</div>
+        <div class="compare-cell compare-cell--docker compare-cell--yes" data-col="Docker">Flask corre en Docker sobre la VM</div>
+      </div>
+
+    </div>
+
+    <p class="block-note">
+      En este proyecto se apilan ambas tecnologías: la VM es la capa IaaS
+      provista por Azure; Docker corre <em>dentro</em> de la VM para
+      encapsular el servidor Flask con sus dependencias.
+    
+    </p>
+
+  </section>
+
+  <section class="block">
+    <div class="block-id">[04c]</div>
+    <h2>CAPACIDAD, SATURACIÓN Y ALTA DISPONIBILIDAD</h2>
+
+    <div class="capacity-diagram">
+
+      <div class="cap-row">
+        <div class="cap-label">CARGA (Load)</div>
+        <div class="cap-desc">Volumen de solicitudes entrantes por unidad de tiempo (req/seg, usuarios/min).</div>
+      </div>
+      <div class="cap-row">
+        <div class="cap-label">CAPACIDAD</div>
+        <div class="cap-desc">Límite máximo de solicitudes que el hardware actual puede procesar sin degradar el servicio.</div>
+      </div>
+      <div class="cap-row cap-row--critical">
+        <div class="cap-label">SATURACIÓN</div>
+        <div class="cap-desc">Cuando Carga &gt; Capacidad: CPU al 100%, RAM agotada, swap activo. Resultado: timeouts, errores 5xx, caída del servicio.</div>
+      </div>
+
+    </div>
+
+    <h3 class="subsection-title">Evolución de la arquitectura</h3>
+
+    <div class="arch-evolution">
+
+      <div class="arch-step">
+        <div class="arch-step-num">1</div>
+        <div class="arch-step-body">
+          <h4>Servidor único</h4>
+          <p>Un solo servidor atiende todo el tráfico. Simple, pero introduce un
+          SPOF (Single Point of Failure): si cae, cae todo.</p>
+        </div>
+      </div>
+
+      <div class="arch-step">
+        <div class="arch-step-num">2</div>
+        <div class="arch-step-body">
+          <h4>DNS Round Robin</h4>
+          <p>Múltiples servidores, el DNS alterna IPs.
+          Problema: el cliente cachea la IP — si un servidor cae,
+          los usuarios con esa IP en caché siguen yendo al nodo muerto.</p>
+        </div>
+      </div>
+
+      <div class="arch-step">
+        <div class="arch-step-num">3</div>
+        <div class="arch-step-body">
+          <h4>Balanceador de Carga</h4>
+          <p>El DNS apunta a una sola IP — la del balanceador.
+          Éste redistribuye tráfico hacia servidores internos.
+          Monitorea disponibilidad mediante <em>heartbeats</em>:
+          si un nodo deja de responder, se lo remueve del pool.</p>
+        </div>
+      </div>
+
+      <div class="arch-step">
+        <div class="arch-step-num">4</div>
+        <div class="arch-step-body">
+          <h4>Alta Disponibilidad (HA)</h4>
+          <p>Dos balanceadores en Activo-Pasivo comparten una
+          Virtual IP (VIP). Si el primario falla, el secundario
+          asume la VIP transparentemente.
+          Elimina el SPOF del balanceador mismo.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-id">[04d]</div>
+    <h2>AUTO SCALING — ELASTICIDAD ECONÓMICA</h2>
+
+    <div class="scaling-grid">
+
+      <div class="scaling-card scaling-card--out">
+        <div class="scaling-icon">↑</div>
+        <h3>Scale-Out</h3>
+        <p>
+          Si el uso de CPU supera un umbral (ej: 80%),
+          la nube levanta nuevas instancias automáticamente
+          y las registra en el balanceador.
+          El sistema absorbe picos de tráfico sin intervención manual.
+        </p>
+      </div>
+
+      <div class="scaling-card scaling-card--in">
+        <div class="scaling-icon">↓</div>
+        <h3>Scale-In</h3>
+        <p>
+          Cuando el tráfico cae (madrugada, temporada baja),
+          las instancias excedentes se apagan ordenadamente.
+          El cobro por segundo se detiene.
+          Se paga solo por lo que se usa.
+        </p>
+      </div>
+
+    </div>
+
+    <div class="capex-opex">
+      <div class="capex-item">
+        <div class="capex-title">Modelo tradicional — CAPEX</div>
+        <p>Comprar hardware fijo para el peor escenario posible.
+        El 80% del tiempo ese hardware está subutilizado.</p>
+      </div>
+      <div class="capex-arrow">→</div>
+      <div class="capex-item capex-item--opex">
+        <div class="capex-title">Modelo cloud — OPEX</div>
+        <p>Pagar por uso real. Los recursos escalan con la demanda.
+        El costo se alinea con el valor generado.</p>
+      </div>
+    </div>
+
+    <p class="block-note">
+      Este proyecto corre en una VM Standard B2ats v2 de tamaño fijo - 1 gb (0.0122 USD/hr).
+      En un escenario de producción con miles de dispositivos IoT enviando datos,
+      la arquitectura escalaría horizontalmente los contenedores Flask
+      mediante un orquestador como Kubernetes.
+    </p>
+
+  </section>
+
+  <section class="block">
+    <div class="block-id">[05]</div>
+    <h2>ARQUITECTURA DEL PROYECTO</h2>
+
+    <div class="diagram-wrap">
+
+<svg viewBox="0 0 900 260" class="diagram">
+
+  <rect x="40" y="80" width="150" height="90" class="box"/>
+  <text x="115" y="115" text-anchor="middle" class="svg-title">ESP8266</text>
+  <text x="115" y="140" text-anchor="middle" class="svg-sub">Sensor + WiFi</text>
+
+  <line x1="190" y1="125" x2="340" y2="125" class="line"/>
+  <text x="265" y="110" text-anchor="middle" class="svg-note">HTTP</text>
+
+  <rect x="340" y="40" width="220" height="170" class="box"/>
+  <text x="450" y="75" text-anchor="middle" class="svg-title">AZURE VM</text>
+
+  <rect x="380" y="95" width="140" height="55" class="inner"/>
+  <text x="450" y="128" text-anchor="middle" class="svg-sub">Docker Container</text>
+
+  <text x="450" y="180" text-anchor="middle" class="svg-note">
+    Ubuntu + Flask API
+  </text>
+
+  <line x1="560" y1="125" x2="730" y2="125" class="line"/>
+  <text x="645" y="110" text-anchor="middle" class="svg-note">JSON</text>
+
+  <rect x="730" y="80" width="140" height="90" class="box"/>
+  <text x="800" y="115" text-anchor="middle" class="svg-title">Browser</text>
+  <text x="800" y="140" text-anchor="middle" class="svg-sub">Panel HTML</text>
+
+</svg>
+
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-id">[06]</div>
+    <h2>RADIOGRAFÍA DEL DEPLOYMENT</h2>
+
+    <table class="specs">
+      <tr><td>Provider</td><td>Microsoft Azure</td></tr>
+      <tr><td>Region</td><td>South Africa North</td></tr>
+      <tr><td>VM</td><td>Standard B2ats v2</td></tr>
+      <tr><td>OS</td><td>Ubuntu Server 24.04</td></tr>
+      <tr><td>Runtime</td><td>Docker</td></tr>
+      <tr><td>Framework</td><td>Flask</td></tr>
+      <tr><td>Ports</td><td>22 / 5000</td></tr>
+      <tr><td>Authentication</td><td>SSH RSA Key</td></tr>
+      <tr><td>Cost</td><td>0.0122 USD/hr</td></tr>
+    </table>
+
+  </section>
+
+  
+</main>
+
+<footer>
+  <div>UTN INSPT · SISTEMAS INFORMÁTICOS II</div>
+  <div>
+    <a href="/feudo">→ análisis geopolítico</a>
+  </div>
+</footer>
+
+</body>
+</html>
